@@ -478,20 +478,55 @@
       }
     }).addTo(map);
 
+    // Inject exact Kanton SZ WMS stripe patterns (WG3 / WG4) into Leaflet's SVG renderer
+    function ensureStripePatterns() {
+      const svg = document.querySelector("#map .leaflet-overlay-pane svg");
+      if (!svg || svg.querySelector("#pat-wg3")) return;
+      const NS = "http://www.w3.org/2000/svg";
+      let defs = svg.querySelector("defs");
+      if (!defs) { defs = document.createElementNS(NS, "defs"); svg.prepend(defs); }
+      const addPat = (id, c1, c2) => {
+        const pat = document.createElementNS(NS, "pattern");
+        pat.setAttribute("id", id);
+        pat.setAttribute("width", "10");
+        pat.setAttribute("height", "10");
+        pat.setAttribute("patternUnits", "userSpaceOnUse");
+        const r1 = document.createElementNS(NS, "rect");
+        r1.setAttribute("x", "0"); r1.setAttribute("y", "0"); r1.setAttribute("width", "5"); r1.setAttribute("height", "10"); r1.setAttribute("fill", c1);
+        const r2 = document.createElementNS(NS, "rect");
+        r2.setAttribute("x", "5"); r2.setAttribute("y", "0"); r2.setAttribute("width", "5"); r2.setAttribute("height", "10"); r2.setAttribute("fill", c2);
+        pat.appendChild(r1); pat.appendChild(r2);
+        defs.appendChild(pat);
+      };
+      addPat("pat-wg3", "#ffa600", "#cc99ff");
+      addPat("pat-wg4", "#e60000", "#cc99ff");
+    }
+
     // Changes Layer
     const changeLayers = {};
+    function zoneFillFor(z, fallbackCol) {
+      if (z === "WG3") return "url(#pat-wg3)";
+      if (z === "WG4") return "url(#pat-wg4)";
+      return fallbackCol;
+    }
+    function zoneSwatchCss(z, col) {
+      if (z === "WG3") return "repeating-linear-gradient(90deg,#ffa600 0 4px,#cc99ff 4px 8px)";
+      if (z === "WG4") return "repeating-linear-gradient(90deg,#e60000 0 4px,#cc99ff 4px 8px)";
+      return col;
+    }
     function styleForChange(feature) {
       const p = feature.properties;
       const isSel = selectedCode === p.code;
+      const wmsOp = Number(document.getElementById("wmsOpacity").value) / 100;
       if (currentMode === "old") {
         return { opacity: 0, fillOpacity: 0, weight: 0, interactive: false };
       }
       if (currentMode === "new") {
         return {
-          color: isSel ? "#0f172a" : "#1e293b",
-          weight: isSel ? 3.2 : 1.5,
-          fillColor: p.z_neu_col,
-          fillOpacity: isSel ? 0.88 : 0.78,
+          color: isSel ? "#0f172a" : "#334155",
+          weight: isSel ? 2.8 : 1.1,
+          fillColor: zoneFillFor(p.z_neu, p.z_neu_col),
+          fillOpacity: isSel ? Math.min(0.95, wmsOp + 0.15) : Math.max(0.55, wmsOp),
           interactive: true
         };
       }
@@ -524,6 +559,7 @@
 
     // Refresh map styles & filter visibility
     function applyFilterAndStyles() {
+      ensureStripePatterns();
       const q = searchQuery.trim().toLowerCase();
       const visibleCodes = new Set();
       let totalM2 = 0;
@@ -678,7 +714,7 @@
           </div>
           <div class="cc-box neu">
             <div class="cc-lbl">Neu (Entwurf 2026/27)</div>
-            <div class="cc-val"><span class="badge-dot" style="background:${p.z_neu_col};border:1px solid rgba(0,0,0,0.2)"></span>${p.z_neu}</div>
+            <div class="cc-val"><span class="badge-dot" style="background:${zoneSwatchCss(p.z_neu, p.z_neu_col)};border:1px solid rgba(0,0,0,0.25)"></span>${p.z_neu}</div>
             <div class="cc-desc">${p.z_neu_name}</div>
           </div>
         </div>
@@ -763,6 +799,7 @@
 
     document.getElementById("wmsOpacity").addEventListener("input", (e) => {
       wmsZonenplan.setOpacity(Number(e.target.value) / 100);
+      if (currentMode === "new") applyFilterAndStyles();
     });
 
     document.querySelectorAll(".pill").forEach(btn => {
