@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Freienbach SZ – Zonenplan-Vergleich, Ausnützung & Mehrwertabgabe</title>
+  <meta name="description" content="Interaktiver Vergleich zwischen dem aktuell rechtsgültigen Zonenplan und dem Entwurf 2026/27 (Teilrevision Nachführungen Nutzungsplanung) in Freienbach SZ." />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./data.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --purple: #7c3aed;
+      --purple-bg: #f5f3ff;
+      --blue: #2563eb;
+      --blue-bg: #eff6ff;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.10);
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: var(--text); background: var(--bg); overflow: hidden;
+    }
+
+    /* Top Header */
+    header {
+      height: 54px; background: #0f172a; color: #fff;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; gap: 10px; position: relative; z-index: 1200;
+      border-bottom: 1px solid #1e293b;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand h1 {
+      margin: 0; font-size: 15px; font-weight: 700; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .brand .sub {
+      font-size: 11.5px; color: #94a3b8; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .hdr-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .hdr-btn {
+      background: #1e293b; color: #f1f5f9; border: 1px solid #334155;
+      border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+      transition: background .15s;
+    }
+    .hdr-btn:hover { background: #334155; }
+    .hdr-btn.primary { background: #2563eb; border-color: #2563eb; }
+    .hdr-btn.primary:hover { background: #1d4ed8; }
+    .mobile-list-btn { display: none; }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex; height: calc(100% - 54px); width: 100%; position: relative;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 350px; min-width: 320px; max-width: 380px;
+      background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; z-index: 1000;
+      transition: transform .22s ease;
+    }
+    .sb-top { padding: 10px 12px; border-bottom: 1px solid var(--border); background: #f8fafc; }
+    .search-box {
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 13px; background: #fff; outline: none;
+    }
+    .search-box:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+    .filter-pills {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px;
+    }
+    .pill {
+      border: 1px solid var(--border); background: #fff; border-radius: 7px;
+      padding: 6px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      color: var(--muted); transition: all .15s;
+    }
+    .pill .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .pill.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .pill.active[data-f="1_Mehrwert_ueber_30k"] { background: var(--red); border-color: var(--red); }
+    .pill.active[data-f="2_Mehrwert_unter_30k"] { background: var(--amber); border-color: var(--amber); }
+    .pill.active[data-f="3_KatE_1983_Wiederherstellung_ab_50m2"] { background: var(--purple); border-color: var(--purple); }
+
+    .sb-summary {
+      padding: 7px 12px; font-size: 11.5px; color: var(--subtle);
+      background: #fff; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .case-list { flex: 1; overflow-y: auto; padding: 6px; }
+    .case-item {
+      padding: 9px 10px; border-radius: 8px; border: 1px solid transparent;
+      margin-bottom: 5px; cursor: pointer; background: #fff;
+      border-color: #eef2f6; transition: all .12s;
+    }
+    .case-item:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .case-item.selected { background: var(--blue-bg); border-color: var(--blue); }
+    .ci-row1 { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .ci-code {
+      font-weight: 700; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .badge-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .ci-zone {
+      font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+      background: #f1f5f9; color: #334155;
+    }
+    .ci-row2 { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ci-row3 {
+      display: flex; justify-content: space-between; font-size: 11.5px; margin-top: 4px; color: var(--subtle);
+    }
+    .ci-bgf { font-weight: 700; color: #0f172a; }
+
+    /* Map Container */
+    .map-wrap { flex: 1; position: relative; height: 100%; }
+    #map { width: 100%; height: 100%; background: #e2e8f0; }
+
+    /* Top Map Comparison Bar */
+    .compare-bar {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 900; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px);
+      border: 1px solid #cbd5e1; border-radius: 11px; padding: 6px 8px;
+      box-shadow: var(--shadow); display: flex; align-items: center; gap: 8px;
+      flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px);
+    }
+    .seg-group {
+      display: inline-flex; background: #f1f5f9; border-radius: 8px; padding: 2px; gap: 2px;
+    }
+    .seg-btn {
+      border: none; background: transparent; padding: 5px 10px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer;
+      white-space: nowrap; transition: all .15s;
+    }
+    .seg-btn.active { background: #0f172a; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.18); }
+    .bar-sep { width: 1px; height: 20px; background: #cbd5e1; }
+    .opacity-ctrl {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); font-weight: 600;
+    }
+    .opacity-ctrl input[type="range"] { width: 68px; accent-color: #0f172a; cursor: pointer; }
+
+    /* Floating Legend (bottom left of map) */
+    .map-legend {
+      position: absolute; bottom: 18px; left: 12px; z-index: 850;
+      background: rgba(255,255,255,0.95); backdrop-filter: blur(6px);
+      border: 1px solid #cbd5e1; border-radius: 9px; padding: 9px 11px;
+      font-size: 11.5px; box-shadow: var(--shadow); max-width: 270px;
+    }
+    .leg-title { font-weight: 700; font-size: 11.5px; margin-bottom: 5px; color: var(--text); }
+    .leg-row { display: flex; align-items: center; gap: 7px; margin: 3px 0; color: var(--muted); }
+    .leg-sw { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; border: 1.5px solid rgba(0,0,0,0.25); }
+    .leg-sw.parcel { background: rgba(37,99,235,0.08); border: 1.5px dashed #2563eb; }
+
+    /* Right Detail Inspector */
+    .inspector {
+      position: absolute; top: 12px; right: 12px; bottom: 18px; width: 390px;
+      max-width: calc(100% - 24px); z-index: 950;
+      background: var(--surface); border: 1px solid #cbd5e1; border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+      display: none; flex-direction: column; overflow: hidden;
+    }
+    .inspector.open { display: flex; }
+    .ins-head {
+      padding: 12px 14px; background: #0f172a; color: #fff;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .ins-head h2 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.25; }
+    .ins-head .ins-sub { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+    .ins-close {
+      background: rgba(255,255,255,0.12); color: #fff; border: none; border-radius: 6px;
+      width: 28px; height: 28px; font-size: 17px; cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .ins-close:hover { background: rgba(255,255,255,0.24); }
+    .ins-tabs {
+      display: flex; gap: 6px; padding: 8px 12px; background: #f1f5f9;
+      border-bottom: 1px solid var(--border); overflow-x: auto;
+    }
+    .ins-tab {
+      border: 1px solid #cbd5e1; background: #fff; border-radius: 6px;
+      padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .ins-tab.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .ins-body { flex: 1; overflow-y: auto; padding: 12px 14px; font-size: 13px; line-height: 1.48; }
+
+    .compare-cards {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
+    }
+    .cc-box {
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: #f8fafc;
+    }
+    .cc-box.neu { background: #eff6ff; border-color: #bfdbfe; }
+    .cc-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--subtle); }
+    .cc-val { font-size: 14px; font-weight: 800; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+    .cc-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .blink-btn {
+      width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid #cbd5e1;
+      background: #fff; font-size: 12px; font-weight: 700; color: #0f172a;
+      cursor: pointer; margin-bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .blink-btn:hover { background: #f1f5f9; }
+
+    .status-banner {
+      border-radius: 8px; padding: 9px 11px; margin-bottom: 12px; font-size: 12.2px;
+      border-left: 4px solid;
+    }
+    .status-banner.high { background: var(--red-bg); border-color: var(--red); color: #7f1d1d; }
+    .status-banner.mid { background: var(--amber-bg); border-color: var(--amber); color: #78350f; }
+    .status-banner.exempt { background: var(--purple-bg); border-color: var(--purple); color: #4c1d95; }
+    .status-banner strong { display: block; font-size: 12.8px; margin-bottom: 2px; }
+
+    .ins-sec { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; }
+    .ins-sec:last-child { border-bottom: none; margin-bottom: 0; }
+    .ins-sec h3 {
+      margin: 0 0 5px 0; font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .04em; color: var(--subtle);
+    }
+    .kpi-mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 7px; }
+    .kpi-mini {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 7px; padding: 6px 7px; text-align: center;
+    }
+    .kpi-mini .v { font-size: 14px; font-weight: 800; color: #0f172a; }
+    .kpi-mini .k { font-size: 10px; color: var(--subtle); margin-top: 1px; }
+
+    .report-list { margin: 4px 0 0 0; padding-left: 17px; font-size: 12.2px; color: var(--muted); }
+    .report-list li { margin-bottom: 3px; }
+    .note-box {
+      margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #fff7ed;
+      border: 1px solid #fed7aa; font-size: 11.5px; color: #9a3412;
+    }
+
+    .ins-links { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 8px; }
+    .ins-link {
+      flex: 1; min-width: 110px; text-align: center; text-decoration: none;
+      padding: 7px 9px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      border: 1px solid #cbd5e1; color: #0f172a; background: #fff; cursor: pointer;
+    }
+    .ins-link:hover { background: #f1f5f9; }
+    .ins-link.primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .ins-link.primary:hover { background: #1e293b; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 2000;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 12px; max-width: 680px; width: 100%;
+      max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+    }
+    .modal-hd {
+      padding: 14px 18px; background: #0f172a; color: #fff;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-hd h2 { margin: 0; font-size: 15.5px; }
+    .modal-bd { padding: 16px 18px; overflow-y: auto; font-size: 13.3px; line-height: 1.55; color: #1e293b; }
+    .modal-bd h3 { font-size: 14px; margin: 14px 0 5px 0; color: #0f172a; }
+    .modal-bd ul { margin: 4px 0 10px 0; padding-left: 18px; }
+
+    /* Mobile Responsive */
+    @media (max-width: 900px) {
+      .brand .sub { display: none; }
+      .mobile-list-btn { display: inline-flex; }
+      .sidebar {
+        position: absolute; top: 0; left: 0; bottom: 0; width: 88%; max-width: 340px;
+        transform: translateX(-105%); box-shadow: 4px 0 24px rgba(0,0,0,0.2);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .compare-bar { top: 8px; padding: 5px 6px; gap: 5px; }
+      .seg-btn { padding: 5px 7px; font-size: 11px; }
+      .opacity-ctrl { display: none; }
+      .map-legend { display: none; }
+      .inspector {
+        top: auto; left: 8px; right: 8px; bottom: 8px; width: auto;
+        max-height: 62vh; border-radius: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <button class="hdr-btn mobile-list-btn" id="btnToggleList" title="Einzelfälle">☰ Liste (48)</button>
+      <div>
+        <h1>Freienbach SZ – Zonenplan-Vergleich & Mehrwertabgabe</h1>
+        <div class="sub">Rechtsgültiger Zonenplan (WMS Kanton SZ) vs. Entwurf Teilrevision 2026/27 · 48 Einzelfälle & 104 Parzellen</div>
+      </div>
+    </div>
+    <div class="hdr-actions">
+      <a class="hdr-btn primary" href="./bericht_mehrwert_und_ausnuetzung_freienbach.pdf" target="_blank" rel="noopener">📄 PDF-Bericht</a>
+      <button class="hdr-btn" id="btnInfo">ℹ️ Methodik & Quellen</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-top">
+        <input class="search-box" id="searchInput" type="search" placeholder="Suche: Parzelle, Code (z.B. E66), Strasse, Ort…" />
+        <div class="filter-pills">
+          <button class="pill active" data-f="ALL"><span>Alle Fälle</span><span>48</span></button>
+          <button class="pill" data-f="1_Mehrwert_ueber_30k"><span><span class="dot" style="background:var(--red);display:inline-block;margin-right:4px"></span>&gt; CHF 30k</span><span>23</span></button>
+          <button class="pill" data-f="2_Mehrwert_unter_30k"><span><span class="dot" style="background:var(--amber);display:inline-block;margin-right:4px"></span>&lt; CHF 30k</span><span>7</span></button>
+          <button class="pill" data-f="3_KatE_1983_Wiederherstellung_ab_50m2"><span><span class="dot" style="background:var(--purple);display:inline-block;margin-right:4px"></span>1983er Kat. E</span><span>18</span></button>
+        </div>
+      </div>
+      <div class="sb-summary">
+        <span id="listCount">48 Einzelfälle angezeigt</span>
+        <span id="listStats">7'707 m²</span>
+      </div>
+      <div class="case-list" id="caseList"></div>
+    </aside>
+
+    <!-- Map Area -->
+    <div class="map-wrap">
+      <div id="map"></div>
+
+      <!-- Top Comparison Switcher -->
+      <div class="compare-bar">
+        <div class="seg-group" id="modeSwitch">
+          <button class="seg-btn active" data-mode="compare" title="Aktueller Zonenplan + markierte neue Flächen">Vergleich (Alt + Neu)</button>
+          <button class="seg-btn" data-mode="old" title="Nur der aktuell rechtsgültige Zonenplan (WMS Kanton SZ)">Aktuell (rechtsgültig)</button>
+          <button class="seg-btn" data-mode="new" title="Zukünftiges Zonenbild mit echten Zonenfarben">Neu (Zonenfarben)</button>
+        </div>
+        <div class="bar-sep"></div>
+        <div class="seg-group" id="baseSwitch">
+          <button class="seg-btn active" data-base="grau">Grau</button>
+          <button class="seg-btn" data-base="luft">Luftbild</button>
+        </div>
+        <div class="bar-sep"></div>
+        <label class="opacity-ctrl" title="Deckkraft des rechtsgültigen Zonenplans">
+          Zonenplan
+          <input type="range" id="wmsOpacity" min="0" max="100" value="65" />
+        </label>
+      </div>
+
+      <!-- Legend -->
+      <div class="map-legend" id="mapLegend">
+        <div class="leg-title">Legende (Klick auf Parzelle / Fläche)</div>
+        <div class="leg-row"><span class="leg-sw" style="background:#dc2626"></span>Neueinzonung &gt; CHF 30'000 (23)</div>
+        <div class="leg-row"><span class="leg-sw" style="background:#d97706"></span>Abgabepflichtig &lt; CHF 30'000 (7)</div>
+        <div class="leg-row"><span class="leg-sw" style="background:#7c3aed"></span>Kat. E: 1983er-Wiederherstellung (18)</div>
+        <div class="leg-row"><span class="leg-sw parcel"></span>Betroffene Grundbuchparzellen (104)</div>
+        <div class="leg-row" style="margin-top:5px;font-size:10.5px;color:#64748b">
+          Hintergrund-Farben = Live WMS rechtsgültiger Zonenplan Kanton SZ (weisse Streifen = UeG).
+        </div>
+      </div>
+
+      <!-- Right Detail Inspector -->
+      <section class="inspector" id="inspector">
+        <div class="ins-head">
+          <div>
+            <h2 id="insTitle">Parzelle</h2>
+            <div class="ins-sub" id="insSub"></div>
+          </div>
+          <button class="ins-close" id="insClose" title="Schliessen">×</button>
+        </div>
+        <div class="ins-tabs" id="insTabs" style="display:none"></div>
+        <div class="ins-body" id="insBody"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Methodik & Quellen Modal -->
+  <div class="modal-bg" id="infoModal">
+    <div class="modal">
+      <div class="modal-hd">
+        <h2>Methodik, Rechtsgrundlagen & Quellen</h2>
+        <button class="ins-close" id="btnCloseModal">×</button>
+      </div>
+      <div class="modal-bd">
+        <p>Diese Karte vergleicht den <strong>aktuell rechtsgültigen Zonenplan der Gemeinde Freienbach</strong> (direkt eingebunden via offiziellem Live-WMS des Kantons Schwyz) mit den <strong>exakten Änderungsflächen des Entwurfs 2026/27</strong> (Teilrevision «Nachführungen Nutzungsplanung», Traktandum 4).</p>
+
+        <h3>Warum sind die ~74'744 m² Strassen (Kat. A) nicht als Mehrwert markiert?</h3>
+        <ul>
+          <li>Gemäss <strong>Art. 24 Abs. 4 Baureglement Freienbach</strong> wird bei der Berechnung der anrechenbaren Landfläche die «für eine hinreichende Erschliessung notwendige Fahrbahnfläche, sofern mehr als 4 Wohneinheiten erschlossen werden» abgezogen.</li>
+          <li>87 von 88 Kat.-A-Strassenbereinigungen erzeugen daher <strong>0 m² Ausnützungsgewinn</strong>. Die einzige private Ausnahme (<code>A28.2</code>, 35 m² W2) ist auf dieser Karte enthalten.</li>
+        </ul>
+
+        <h3>Welche 48 Einzelfälle sind auf dieser Karte dargestellt?</h3>
+        <ul>
+          <li><strong style="color:var(--red)">23 Neueinzonungen &gt; CHF 30'000 (4'554 m², mind. +1'532 m² BGF):</strong> Voraussichtlich mehrwertabgabepflichtig nach <strong>§ 36d ff. PBG SZ</strong> (mind. 20 % ab Freigrenze CHF 30'000, fällig bei Bauabnahme oder Verkauf).</li>
+          <li><strong style="color:var(--amber)">7 abgabepflichtige Kleinfälle &lt; CHF 30'000 (953 m², mind. +176 m² BGF):</strong> Neueinzonung unterhalb der gesetzlichen Freigrenze.</li>
+          <li><strong style="color:var(--purple)">18 Kat.-E-Waldgrenz-Wiederherstellungen ≥ 50 m² (2'200 m², mind. +934 m² BGF):</strong> Im heutigen digitalen ÖREB-Zonenplan (2002) weiss (<code>UeG</code>), gemäss Gemeinde/R+K im handgezeichneten Plan 1983 aber bereits Bauzone → abgabefrei, faktisch jedoch wieder nutzbare Bauzone.</li>
+        </ul>
+
+        <h3>Amtliche Datenquellen</h3>
+        <ul>
+          <li><strong>Rechtsgültiger Zonenplan (WMS):</strong> Amt für Geoinformation Kanton Schwyz (<code>map.geo.sz.ch/mapserv_proxy</code>, Layer <code>ch.sz.a005c.nutzungsplanung_kommunal.freienbach.grundnutzung</code>).</li>
+          <li><strong>Änderungsflächen & Bewertungen:</strong> Gemeinde Freienbach, Dossier 32900 (Beilage G Flächenbilanz, Beilage L Untersuchung Mehrwertabgabe Stand 17.06.2026, Beilage M Waldgrenzen, Erläuterungsbericht, 5 GeoPDF-Änderungspläne <code>c_*_Änderungsplan.pdf</code>).</li>
+          <li><strong>Parzellen & Hintergrundkarten:</strong> Amtliche Vermessung Kanton SZ (AGI) & Bundesamt für Landestopografie swisstopo.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DATA = window.FREIENBACH_DATA;
+    const CHANGES = DATA.changes.features;
+    const PARCELS = DATA.parcels.features;
+
+    // Lookup maps
+    const caseByCode = {};
+    CHANGES.forEach(f => { caseByCode[f.properties.code] = f; });
+    const parcelByNr = {};
+    PARCELS.forEach(f => { parcelByNr[f.properties.nr] = f; });
+
+    // State
+    let activeFilter = "ALL";
+    let searchQuery = "";
+    let currentMode = "compare"; // compare | old | new
+    let selectedCode = null;
+
+    // Group colors
+    const GRP_COLOR = {
+      "1_Mehrwert_ueber_30k": "#dc2626",
+      "2_Mehrwert_unter_30k": "#d97706",
+      "3_KatE_1983_Wiederherstellung_ab_50m2": "#7c3aed"
+    };
+
+    // Init Map
+    const map = L.map("map", { zoomControl: false, maxZoom: 20, minZoom: 12 }).setView([47.2035, 8.772], 13);
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+
+    const baseGrau = L.tileLayer(
+      "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg",
+      { maxZoom: 20, maxNativeZoom: 18, attribution: "© swisstopo" }
+    ).addTo(map);
+
+    const baseLuft = L.tileLayer(
+      "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg",
+      { maxZoom: 20, maxNativeZoom: 19, attribution: "© swisstopo" }
+    );
+
+    // Live Official Kanton Schwyz Legally Binding Zonenplan WMS
+    const wmsZonenplan = L.tileLayer.wms(DATA.meta.wms_url, {
+      layers: DATA.meta.wms_layer,
+      format: "image/png",
+      transparent: true,
+      version: "1.3.0",
+      opacity: 0.65,
+      maxZoom: 20,
+      attribution: "Zonenplan © Kanton SZ (AGI)"
+    }).addTo(map);
+
+    // Parcels Layer
+    const parcelLayers = {};
+    const parcelsGeoLayer = L.geoJSON(DATA.parcels, {
+      style: () => ({
+        color: "#2563eb",
+        weight: 1.6,
+        dashArray: "4 3",
+        fillColor: "#2563eb",
+        fillOpacity: 0.05
+      }),
+      onEachFeature: (feature, layer) => {
+        const p = feature.properties;
+        parcelLayers[p.nr] = layer;
+        layer.bindTooltip(`Parzelle ${p.nr}${p.adr ? " · " + p.adr : ""} (${p.cases.join(", ")})`, { sticky: true });
+        layer.on("click", (e) => {
+          L.DomEvent.stopPropagation(e);
+          openParcelInspector(p.nr);
+        });
+      }
+    }).addTo(map);
+
+    // Changes Layer
+    const changeLayers = {};
+    function styleForChange(feature) {
+      const p = feature.properties;
+      const isSel = selectedCode === p.code;
+      if (currentMode === "old") {
+        return { opacity: 0, fillOpacity: 0, weight: 0, interactive: false };
+      }
+      if (currentMode === "new") {
+        return {
+          color: isSel ? "#0f172a" : "#1e293b",
+          weight: isSel ? 3.2 : 1.5,
+          fillColor: p.z_neu_col,
+          fillOpacity: isSel ? 0.88 : 0.78,
+          interactive: true
+        };
+      }
+      // compare mode
+      const col = GRP_COLOR[p.grp] || "#dc2626";
+      return {
+        color: isSel ? "#0f172a" : col,
+        weight: isSel ? 3.2 : 2.0,
+        fillColor: col,
+        fillOpacity: isSel ? 0.65 : 0.45,
+        interactive: true
+      };
+    }
+
+    const changesGeoLayer = L.geoJSON(DATA.changes, {
+      style: styleForChange,
+      onEachFeature: (feature, layer) => {
+        const p = feature.properties;
+        changeLayers[p.code] = layer;
+        layer.bindTooltip(
+          `<b>${p.code}</b> (Parz. ${p.parz_primary}): ${p.z_alt} → <b>${p.z_neu}</b> (+${p.m2} m²)`,
+          { sticky: true }
+        );
+        layer.on("click", (e) => {
+          L.DomEvent.stopPropagation(e);
+          selectCase(p.code, true);
+        });
+      }
+    }).addTo(map);
+
+    // Refresh map styles & filter visibility
+    function applyFilterAndStyles() {
+      const q = searchQuery.trim().toLowerCase();
+      const visibleCodes = new Set();
+      let totalM2 = 0;
+
+      const filtered = CHANGES.filter(f => {
+        const p = f.properties;
+        if (activeFilter !== "ALL" && p.grp !== activeFilter) return false;
+        if (q) {
+          const hay = `${p.code} ${p.parz_primary} ${p.parz_all} ${p.ort} ${p.flu} ${p.adr} ${p.z_neu} ${p.kat}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtered.forEach(f => {
+        visibleCodes.add(f.properties.code);
+        totalM2 += f.properties.m2;
+      });
+
+      // Update change layer visibility & styles
+      CHANGES.forEach(f => {
+        const code = f.properties.code;
+        const lyr = changeLayers[code];
+        if (!lyr) return;
+        if (visibleCodes.has(code)) {
+          if (!changesGeoLayer.hasLayer(lyr)) changesGeoLayer.addLayer(lyr);
+          lyr.setStyle(styleForChange(f));
+        } else {
+          if (changesGeoLayer.hasLayer(lyr)) changesGeoLayer.removeLayer(lyr);
+        }
+      });
+
+      // Update parcel layer visibility
+      PARCELS.forEach(f => {
+        const nr = f.properties.nr;
+        const lyr = parcelLayers[nr];
+        if (!lyr) return;
+        const anyVis = f.properties.cases.some(c => visibleCodes.has(c));
+        if (anyVis) {
+          if (!parcelsGeoLayer.hasLayer(lyr)) parcelsGeoLayer.addLayer(lyr);
+          const isSelParcel = selectedCode && f.properties.cases.includes(selectedCode);
+          lyr.setStyle({
+            color: isSelParcel ? "#1d4ed8" : "#2563eb",
+            weight: isSelParcel ? 2.8 : 1.5,
+            dashArray: isSelParcel ? "" : "4 3",
+            fillColor: "#2563eb",
+            fillOpacity: isSelParcel ? 0.12 : 0.04
+          });
+        } else {
+          if (parcelsGeoLayer.hasLayer(lyr)) parcelsGeoLayer.removeLayer(lyr);
+        }
+      });
+
+      // Render sidebar list
+      document.getElementById("listCount").textContent = `${filtered.length} Einzelfälle angezeigt`;
+      document.getElementById("listStats").textContent = `${totalM2.toLocaleString("de-CH")} m²`;
+      const listEl = document.getElementById("caseList");
+      listEl.innerHTML = filtered.map(f => {
+        const p = f.properties;
+        const col = GRP_COLOR[p.grp];
+        const bgfTxt = p.bgf ? `+${p.bgf} m² BGF` : `${p.z_neu} (o. fixe AZ)`;
+        const selCls = selectedCode === p.code ? "selected" : "";
+        return `
+          <div class="case-item ${selCls}" data-code="${p.code}">
+            <div class="ci-row1">
+              <span class="ci-code"><span class="badge-dot" style="background:${col}"></span>${p.code} · Parz. ${p.parz_primary}</span>
+              <span class="ci-zone">${p.z_alt} → ${p.z_neu}</span>
+            </div>
+            <div class="ci-row2">${p.ort}${p.flu && p.flu !== p.ort ? " (" + p.flu + ")" : ""}${p.adr ? " · " + p.adr : ""}</div>
+            <div class="ci-row3">
+              <span>+${p.m2} m² Bauzone</span>
+              <span class="ci-bgf">${bgfTxt}</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      listEl.querySelectorAll(".case-item").forEach(el => {
+        el.addEventListener("click", () => {
+          selectCase(el.dataset.code, true);
+          document.getElementById("sidebar").classList.remove("open");
+        });
+      });
+    }
+
+    function openParcelInspector(parzNr) {
+      const pf = parcelByNr[parzNr];
+      if (!pf) return;
+      const cases = pf.properties.cases;
+      if (cases.length > 0) {
+        selectCase(cases[0], true, parzNr);
+      }
+    }
+
+    function selectCase(code, zoomTo = true, forcedParcelNr = null) {
+      const feat = caseByCode[code];
+      if (!feat) return;
+      selectedCode = code;
+      const p = feat.properties;
+      const parzNr = forcedParcelNr || p.parz_primary;
+      const pFeat = parcelByNr[parzNr];
+
+      applyFilterAndStyles();
+
+      if (zoomTo) {
+        const lyr = changeLayers[code];
+        const pLyr = parcelLayers[parzNr];
+        if (pLyr && lyr) {
+          const b = pLyr.getBounds().extend(lyr.getBounds());
+          map.fitBounds(b, { padding: [70, 70], maxZoom: 18 });
+        } else if (lyr) {
+          map.fitBounds(lyr.getBounds(), { padding: [90, 90], maxZoom: 18 });
+        } else {
+          map.setView([p.lat, p.lon], 18);
+        }
+      }
+
+      renderInspector(feat, pFeat);
+    }
+
+    function renderInspector(feat, pFeat) {
+      const p = feat.properties;
+      const ins = document.getElementById("inspector");
+      document.getElementById("insTitle").textContent = `Parzelle ${p.parz_primary} · Fall ${p.code}`;
+      document.getElementById("insSub").textContent =
+        `${p.ort}${p.flu && p.flu !== p.ort ? " (" + p.flu + ")" : ""}${p.adr ? " · " + p.adr : ""}` +
+        (p.parz_m2 ? ` · Grundstück ${p.parz_m2.toLocaleString("de-CH")} m²` : "");
+
+      // Tabs if parcel has multiple cases
+      const tabsEl = document.getElementById("insTabs");
+      if (pFeat && pFeat.properties.cases.length > 1) {
+        const pp = pFeat.properties;
+        tabsEl.style.display = "flex";
+        tabsEl.innerHTML = `<span style="font-size:11px;color:#475569;align-self:center;font-weight:600;white-space:nowrap">Auf Parz. ${pp.nr} (${pp.total_m2} m²):</span>` +
+          pp.cases.map(c => `<button class="ins-tab ${c === p.code ? "active" : ""}" data-c="${c}">${c}</button>`).join("");
+        tabsEl.querySelectorAll(".ins-tab").forEach(btn => {
+          btn.addEventListener("click", () => selectCase(btn.dataset.c, true, pp.nr));
+        });
+      } else {
+        tabsEl.style.display = "none";
+      }
+
+      const bgfDisplay = p.bgf ? `+${p.bgf} m²` : "frei / o. AZ";
+      const pctDisplay = p.pct_parz !== null ? `+${p.pct_parz} %` : "—";
+      const reportsHtml = p.berichte.map(b => `<li>${b}</li>`).join("");
+
+      document.getElementById("insBody").innerHTML = `
+        <div class="compare-cards">
+          <div class="cc-box">
+            <div class="cc-lbl">Aktuell (rechtsgültig)</div>
+            <div class="cc-val"><span class="badge-dot" style="background:#fff;border:1.5px solid #94a3b8"></span>${p.z_alt}</div>
+            <div class="cc-desc">${p.z_alt_name}</div>
+          </div>
+          <div class="cc-box neu">
+            <div class="cc-lbl">Neu (Entwurf 2026/27)</div>
+            <div class="cc-val"><span class="badge-dot" style="background:${p.z_neu_col};border:1px solid rgba(0,0,0,0.2)"></span>${p.z_neu}</div>
+            <div class="cc-desc">${p.z_neu_name}</div>
+          </div>
+        </div>
+
+        <button class="blink-btn" id="btnQuickCompare">
+          ${currentMode === "old" ? "👁️ Neue Fläche einblenden (Entwurf)" : "👁️ Vorher-Ansicht zeigen (nur aktueller Zonenplan)"}
+        </button>
+
+        <div class="status-banner ${p.abgabe_level}">
+          <strong>Mehrwertabgabe: ${p.abgabe_status}</strong>
+          ${p.abgabe_detail}
+        </div>
+
+        <div class="ins-sec">
+          <h3>Auswirkungen & Ausnützung (AZ / BGF)</h3>
+          <div class="kpi-mini-grid">
+            <div class="kpi-mini"><div class="v">+${p.m2} m²</div><div class="k">Neue Bauzone</div></div>
+            <div class="kpi-mini"><div class="v">${bgfDisplay}</div><div class="k">Zusatz-BGF</div></div>
+            <div class="kpi-mini"><div class="v">${pctDisplay}</div><div class="k">Anteil Parzelle</div></div>
+          </div>
+          <div><strong>Zonen-AZ:</strong> ${p.az}</div>
+          <div style="margin-top:4px;color:#334155">${p.auswirkung}</div>
+        </div>
+
+        <div class="ins-sec">
+          <h3>Grund der Änderung (${p.kat})</h3>
+          <div style="color:#334155">${p.grund}</div>
+        </div>
+
+        <div class="ins-sec">
+          <h3>Kommt der Fall in den offiziellen Berichten vor?</h3>
+          <ul class="report-list">${reportsHtml}</ul>
+          <div class="note-box"><strong>Abstimmungsbotschaft:</strong> ${p.in_botschaft}</div>
+        </div>
+
+        <div class="ins-sec">
+          <h3>Amtliche Links & Kontrolle</h3>
+          <div style="font-size:11.5px;color:#64748b">Betroffene Parzelle(n): <b>${p.parz_all}</b> · LV95: ${p.e_lv95} / ${p.n_lv95}</div>
+          <div class="ins-links">
+            ${p.oereb ? `<a class="ins-link primary" href="${p.oereb}" target="_blank" rel="noopener">📄 ÖREB-Auszug (PDF)</a>` : ""}
+            <a class="ins-link" href="${p.webgis}" target="_blank" rel="noopener">🗺️ WebGIS Kanton SZ</a>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("btnQuickCompare").addEventListener("click", () => {
+        setMode(currentMode === "old" ? "new" : "old");
+        renderInspector(feat, pFeat);
+      });
+
+      ins.classList.add("open");
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll("#modeSwitch .seg-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.mode === mode);
+      });
+      applyFilterAndStyles();
+    }
+
+    // Event Listeners
+    document.querySelectorAll("#modeSwitch .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        setMode(btn.dataset.mode);
+        if (selectedCode) renderInspector(caseByCode[selectedCode], parcelByNr[caseByCode[selectedCode].properties.parz_primary]);
+      });
+    });
+
+    document.querySelectorAll("#baseSwitch .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#baseSwitch .seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        if (btn.dataset.base === "luft") {
+          map.removeLayer(baseGrau); baseLuft.addTo(map);
+        } else {
+          map.removeLayer(baseLuft); baseGrau.addTo(map);
+        }
+        wmsZonenplan.bringToFront();
+      });
+    });
+
+    document.getElementById("wmsOpacity").addEventListener("input", (e) => {
+      wmsZonenplan.setOpacity(Number(e.target.value) / 100);
+    });
+
+    document.querySelectorAll(".pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeFilter = btn.dataset.f;
+        applyFilterAndStyles();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      applyFilterAndStyles();
+    });
+
+    document.getElementById("insClose").addEventListener("click", () => {
+      document.getElementById("inspector").classList.remove("open");
+      selectedCode = null;
+      applyFilterAndStyles();
+    });
+
+    document.getElementById("btnToggleList").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("open");
+    });
+
+    document.getElementById("btnInfo").addEventListener("click", () => {
+      document.getElementById("infoModal").classList.add("open");
+    });
+    document.getElementById("btnCloseModal").addEventListener("click", () => {
+      document.getElementById("infoModal").classList.remove("open");
+    });
+    document.getElementById("infoModal").addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) e.currentTarget.classList.remove("open");
+    });
+
+    // Initial render
+    applyFilterAndStyles();
+  </script>
+</body>
+</html>
