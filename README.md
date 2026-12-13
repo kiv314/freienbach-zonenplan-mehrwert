@@ -4,7 +4,7 @@ Interaktive Webkarte zum Vergleich zwischen dem **aktuell rechtsgültigen Zonenp
 
 ## Inhalt der Web-App (`docs/`)
 - **Direktvergleich Aktuell vs. Neu:** Umschalter zwischen *Vergleich (Alt + Neu)*, *Aktuell (rechtsgültig, WMS Kanton SZ)* und *Neu (Zonenfarben)* sowie Deckkraft-Regler und swisstopo Grau / Luftbild.
-- **48 relevante Einzelfälle & 104 Grundbuchparzellen:**
+- **48 relevante Einzelfälle & 64 Grundbuchparzellen:**
   - **23 Neueinzonungen > CHF 30'000** (4'554 m², mind. +1'532 m² BGF + G/I frei) – voraussichtlich mehrwertabgabepflichtig nach § 36d ff. PBG SZ.
   - **7 abgabepflichtige Kleinfälle < CHF 30'000** (953 m², mind. +176 m² BGF).
   - **18 Kat.-E-Waldgrenz-Wiederherstellungen ≥ 50 m²** (2'200 m², mind. +934 m² BGF) – abgabefrei gemäss Gemeinde (1983er-Plan), aber im digitalen ÖREB-Zonenplan 2002 als `UeG` (weiss) eingetragen.
