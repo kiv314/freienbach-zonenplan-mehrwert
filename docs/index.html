@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="./data.js"></script>
+  <script src="./all_changes.js"></script>
   <style>
     :root {
       --bg: #f8fafc;
@@ -341,9 +342,10 @@
       <!-- Top Comparison Switcher -->
       <div class="compare-bar">
         <div class="seg-group" id="modeSwitch">
-          <button class="seg-btn active" data-mode="compare" title="Aktueller Zonenplan + markierte neue Flächen">Vergleich (Alt + Neu)</button>
+          <button class="seg-btn active" data-mode="compare" title="Aktueller Zonenplan + markierte 48 Einzelfälle">Vergleich (Alt + 48)</button>
           <button class="seg-btn" data-mode="old" title="Nur der aktuell rechtsgültige Zonenplan (WMS Kanton SZ)">Aktuell (rechtsgültig)</button>
-          <button class="seg-btn" data-mode="new" title="Zukünftiges Zonenbild mit echten Zonenfarben">Neu (Zonenfarben)</button>
+          <button class="seg-btn" data-mode="new" title="Die 48 relevanten Fälle in echten Zonenfarben">Neu (48 Fälle)</button>
+          <button class="seg-btn" data-mode="new_full" title="Kompletter neuer Zonenplan 2026/27 inkl. aller Strassen, LW, Freihaltezonen & Bauzonen">Neu (komplett)</button>
         </div>
         <div class="bar-sep"></div>
         <div class="seg-group" id="baseSwitch">
@@ -431,7 +433,7 @@
     // State
     let activeFilter = "ALL";
     let searchQuery = "";
-    let currentMode = "compare"; // compare | old | new
+    let currentMode = "compare"; // compare | old | new | new_full
     let selectedCode = null;
     let selectedParcelNr = null;
 
@@ -513,6 +515,28 @@
       addPat("pat-wg4", "#e60000", "#cc99ff");
     }
 
+    // Full New Zonenplan additional changes layer (361 polygons: Strassen Kat. A, LW, F, OE, SPE, VZ, VF, etc.)
+    const ALL_OTHER = window.FREIENBACH_ALL_CHANGES || { type: "FeatureCollection", features: [] };
+    function styleForOtherChange(feature) {
+      const p = feature.properties;
+      const wmsOp = Number(document.getElementById("wmsOpacity").value) / 100;
+      return {
+        color: "#64748b",
+        weight: 0.6,
+        opacity: 0.55,
+        fillColor: zoneFillFor(p.z, p.col),
+        fillOpacity: Math.max(0.55, wmsOp),
+        interactive: true
+      };
+    }
+    const allOtherGeoLayer = L.geoJSON(ALL_OTHER, {
+      style: styleForOtherChange,
+      onEachFeature: (feature, layer) => {
+        const p = feature.properties;
+        layer.bindTooltip(`<b>Entwurf 2026/27:</b> ${p.name} (~${p.m2.toLocaleString("de-CH")} m²)`, { sticky: true });
+      }
+    });
+
     // Changes Layer
     const changeLayers = {};
     function zoneFillFor(z, fallbackCol) {
@@ -532,7 +556,7 @@
       if (currentMode === "old") {
         return { opacity: 0, fillOpacity: 0, weight: 0, interactive: false };
       }
-      if (currentMode === "new") {
+      if (currentMode === "new" || currentMode === "new_full") {
         return {
           color: isSel ? "#0f172a" : "#334155",
           weight: isSel ? 2.8 : 1.1,
@@ -571,6 +595,15 @@
     // Refresh map styles & filter visibility
     function applyFilterAndStyles() {
       ensureStripePatterns();
+      if (currentMode === "new_full") {
+        if (!map.hasLayer(allOtherGeoLayer)) allOtherGeoLayer.addTo(map);
+        allOtherGeoLayer.setStyle(styleForOtherChange);
+        allOtherGeoLayer.bringToFront();
+        changesGeoLayer.bringToFront();
+        parcelsGeoLayer.bringToFront();
+      } else {
+        if (map.hasLayer(allOtherGeoLayer)) map.removeLayer(allOtherGeoLayer);
+      }
       const q = searchQuery.trim().toLowerCase();
       const visibleCodes = new Set();
       let totalM2 = 0;
@@ -818,7 +851,7 @@
       `;
 
       document.getElementById("btnQuickCompare").addEventListener("click", () => {
-        setMode(currentMode === "old" ? "new" : "old");
+        setMode(currentMode === "old" ? "new_full" : "old");
         renderInspector(feat, pFeat, dispNr);
       });
 
@@ -862,7 +895,7 @@
 
     document.getElementById("wmsOpacity").addEventListener("input", (e) => {
       wmsZonenplan.setOpacity(Number(e.target.value) / 100);
-      if (currentMode === "new") applyFilterAndStyles();
+      if (currentMode === "new" || currentMode === "new_full") applyFilterAndStyles();
     });
 
     document.querySelectorAll(".pill").forEach(btn => {
