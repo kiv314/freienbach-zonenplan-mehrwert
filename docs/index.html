@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Freienbach SZ – Zonenplan-Vergleich, Ausnützung & Mehrwertabgabe</title>
+  <title>Freienbach SZ – Teilrevision Zonenplan 2026/27: Einzonungen & Mehrwert</title>
   <meta name="description" content="Interaktiver Vergleich zwischen dem aktuell rechtsgültigen Zonenplan und dem Entwurf 2026/27 (Teilrevision Nachführungen Nutzungsplanung) in Freienbach SZ." />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -284,6 +284,7 @@
     /* Mobile Responsive */
     @media (max-width: 900px) {
       .brand .sub { display: none; }
+      .hdr-btn { padding: 5px 7px; font-size: 11px; }
       .mobile-list-btn { display: inline-flex; }
       .sidebar {
         position: absolute; top: 0; left: 0; bottom: 0; width: 88%; max-width: 340px;
@@ -306,13 +307,15 @@
     <div class="brand">
       <button class="hdr-btn mobile-list-btn" id="btnToggleList" title="Einzelfälle">☰ Liste (48)</button>
       <div>
-        <h1>Freienbach SZ – Zonenplan-Vergleich & Mehrwertabgabe</h1>
-        <div class="sub">Rechtsgültiger Zonenplan (WMS Kanton SZ) vs. Entwurf Teilrevision 2026/27 · 48 Einzelfälle & 64 Parzellen</div>
+        <h1>Freienbach SZ – Teilrevision Zonenplan 2026/27: Einzonungen &amp; Mehrwert</h1>
+        <div class="sub">Rechtsgültiger Zonenplan (WMS Kanton SZ) vs. Entwurf 2026/27 · 48 Einzelfälle &amp; 64 Parzellen · Urnenabstimmung 28.02.2027</div>
       </div>
     </div>
     <div class="hdr-actions">
-      <a class="hdr-btn primary" href="./bericht_mehrwert_und_ausnuetzung_freienbach.pdf" target="_blank" rel="noopener">📄 PDF-Bericht</a>
-      <button class="hdr-btn" id="btnInfo">ℹ️ Methodik & Quellen</button>
+      <a class="hdr-btn primary" href="./bericht_top8_einzelfaelle_freienbach.pdf" target="_blank" rel="noopener" title="11-seitige Detailanalyse der 8 grössten Einzonungen über 300 m² &amp; der 32 abgabefreien 1983er-Fälle">📊 Top-8-Bericht (PDF)</a>
+      <a class="hdr-btn" href="./bericht_mehrwert_und_ausnuetzung_freienbach.pdf" target="_blank" rel="noopener" title="Komplette Übersicht aller 48 Einzelfälle &amp; 64 Parzellen">📄 Alle 48 Fälle (PDF)</a>
+      <a class="hdr-btn" href="./dokumente.html" title="Alle 56 amtlichen Original-PDFs inkl. rechtsgültigem Zonenplan &amp; Botschaft">📁 Alle Dokumente (56)</a>
+      <button class="hdr-btn" id="btnInfo">ℹ️ Methodik &amp; Quellen</button>
     </div>
   </header>
 
@@ -396,10 +399,10 @@
       <div class="modal-bd">
         <p>Diese Karte vergleicht den <strong>aktuell rechtsgültigen Zonenplan der Gemeinde Freienbach</strong> (direkt eingebunden via offiziellem Live-WMS des Kantons Schwyz) mit den <strong>exakten Änderungsflächen des Entwurfs 2026/27</strong> (Teilrevision «Nachführungen Nutzungsplanung», Traktandum 4).</p>
 
-        <h3>Warum sind die ~74'744 m² Strassen (Kat. A) nicht als Mehrwert markiert?</h3>
+        <h3>Warum sind die 75'189 m² Strassenbereinigungen (Kat. A) nicht als Mehrwert markiert?</h3>
         <ul>
           <li>Gemäss <strong>Art. 24 Abs. 4 Baureglement Freienbach</strong> wird bei der Berechnung der anrechenbaren Landfläche die «für eine hinreichende Erschliessung notwendige Fahrbahnfläche, sofern mehr als 4 Wohneinheiten erschlossen werden» abgezogen.</li>
-          <li>87 von 88 Kat.-A-Strassenbereinigungen erzeugen daher <strong>0 m² Ausnützungsgewinn</strong>. Die einzige private Ausnahme (<code>A28.2</code>, 35 m² W2) ist auf dieser Karte enthalten.</li>
+          <li>87 von 88 Kat.-A-Nachführungen (davon 73'619 m² Bauzonen-Strassen in 80 Fällen und 1'570 m² Nichtbauzonen) erzeugen daher <strong>0 m² Ausnützungsgewinn</strong>. Die einzige private Ausnahme (<code>A28.2</code>, 35 m² W2) ist auf dieser Karte enthalten. Insgesamt werden in der Vorlage 115'753 m² UeG neu zugewiesen (223 Fälle, Beilage G/L): 84'679 m² Bauzonen und 31'074 m² Nichtbauzonen.</li>
         </ul>
 
         <h3>Welche 48 Einzelfälle sind auf dieser Karte dargestellt?</h3>
